@@ -6,14 +6,40 @@
   color-scheme: dark;
 }
 
-html,
+/*
+  Document scroll must stay on the viewport. `overflow-x: hidden` computes
+  `overflow-y` to `auto`, so the body becomes its own scrollport. Pairing that
+  with `overscroll-behavior-y: none` swallows touch and wheel before they
+  reach the page — departments below the fold never move on phones.
+  `clip` hides sideways overflow without creating that scrollport.
+*/
+html {
+  background-color: #0b1120;
+  color: #f8fafc;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  overflow-y: visible;
+  overscroll-behavior-y: auto;
+}
+
 body {
   background-color: #0b1120;
   color: #f8fafc;
   -webkit-font-smoothing: antialiased;
-  overscroll-behavior-y: none;
-  overflow-x: hidden;
   -webkit-tap-highlight-color: rgba(56, 189, 248, 0.2);
+  overflow: visible;
+  max-width: 100%;
+  overscroll-behavior-y: auto;
+}
+
+/* Horizontal chip rows and tables. Vertical pans chain to the page. */
+.scroll-x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
 }
 
 .no-scrollbar::-webkit-scrollbar {

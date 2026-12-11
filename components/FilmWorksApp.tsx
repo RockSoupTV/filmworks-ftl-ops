@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpDown,
@@ -205,11 +205,30 @@ export default function FilmWorksApp() {
 
   // Live responsive viewport detection (Flip/Cover <=385, Phone <=767, Tablet/Z-Fold <=1199, Widescreen Desktop >=1200)
   const [viewportW, setViewportW] = useState<number>(1440);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const update = () => setViewportW(window.innerWidth);
     update();
     window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("resize", update);
+      vv?.removeEventListener("resize", update);
+    };
+  }, []);
+
+  // Desktop opens on the full sortable table. Tablet and phones keep the
+  // department directory (cards) so a 1024px screen is not a squeezed spreadsheet.
+  const seededLayout = useRef(false);
+  useEffect(() => {
+    if (seededLayout.current) return;
+    seededLayout.current = true;
+    if (window.innerWidth >= 1200) {
+      setShowAllList(true);
+      setViewStyle("table");
+    } else {
+      setViewStyle("cards");
+    }
   }, []);
 
   const effectiveDevice: Exclude<DeviceMode, "auto"> =
@@ -924,7 +943,7 @@ export default function FilmWorksApp() {
             rel="noreferrer"
             className="flex min-h-[40px] items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200"
           >
-            <Navigation className="h-3.5 w-3.5 shrink-0 text-sky-400" /> Drive Time
+            <Navigation className="h-3.5 w-3.5 shrink-0 text-sky-400" /> Wingate Drive
           </a>
           <a
             href={`mailto:${v.Email && v.Email.includes("@") ? v.Email.split(" ")[0] : ""}?subject=${encodeURIComponent(
@@ -958,6 +977,29 @@ export default function FilmWorksApp() {
             📤 Email This Vendor to Exec Team
           </a>
         </div>
+
+        {!isModal && (
+          <a
+            href={wingateDirectionsUrl(mapDest)}
+            target="_blank"
+            rel="noreferrer"
+            className="no-print mb-4 block overflow-hidden rounded-2xl border border-sky-500/30 bg-slate-900"
+          >
+            <iframe
+              title={`Drive time from Wingate to ${v.Name}`}
+              className="pointer-events-none h-40 w-full bg-slate-900"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              src={`https://maps.google.com/maps?saddr=${encodeURIComponent(
+                WINGATE_ORIGIN
+              )}&daddr=${encodeURIComponent(mapDest + ", Florida")}&z=11&output=embed`}
+            />
+            <div className="flex items-center justify-between gap-2 px-3 py-2 text-[11px] font-bold text-sky-300">
+              <span>Drive time from Wingate · 1300 NW 31st Ave</span>
+              <span className="shrink-0">Open Maps</span>
+            </div>
+          </a>
+        )}
 
         <div className="mb-4 rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3.5">
           <div className="mb-2 text-xs font-extrabold text-sky-300">📅 SCHEDULE REAL MEETING</div>
@@ -1021,8 +1063,8 @@ export default function FilmWorksApp() {
     <div className={`min-h-[100dvh] bg-[#0b1120] text-slate-50 ${shellConstraint}`}>
       {/* TOP BAR */}
       <header className="sticky top-0 z-30 border-b border-slate-800 bg-[#0d162a]/95 backdrop-blur-md">
-        <div className={`mx-auto flex items-center justify-between gap-2 ${isFlip ? "px-2.5 py-2" : "px-4 py-3"} ${isDesktop ? "max-w-[1920px]" : ""}`}>
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className={`mx-auto flex items-center justify-between gap-2 md:flex-wrap ${isFlip ? "px-2.5 py-2" : "px-4 py-3"} ${isDesktop ? "max-w-[1920px]" : ""}`}>
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <div className={`shrink-0 flex items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-teal-400 font-black text-slate-950 ${isFlip ? "h-8 w-8 text-xs" : "h-9 w-9 text-sm"}`}>
               FW
             </div>
@@ -1061,7 +1103,7 @@ export default function FilmWorksApp() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
             {(isDesktop || isTablet) && (
               <>
                 <button
@@ -1101,7 +1143,7 @@ export default function FilmWorksApp() {
 
         {/* Tablet Top Navigation Bar */}
         {isTablet && (
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto border-t border-slate-800/80 px-4 py-2">
+          <div className="no-scrollbar scroll-x flex gap-1.5 border-t border-slate-800/80 px-4 py-2">
             {navItems.map(({ k, label, badge, Icon }) => (
               <button
                 key={k}
@@ -1119,10 +1161,10 @@ export default function FilmWorksApp() {
       </header>
 
       {/* MAIN BODY: Full Widescreen 3-Pane Desktop vs Tablet vs Samsung Phone & Flip Phone */}
-      <div className={`mx-auto flex ${isDesktop ? "max-w-[1920px]" : ""} ${isMobileShell ? "pb-24" : "pb-10"}`}>
+      <div className={`mx-auto flex ${isDesktop ? "max-w-[1920px]" : ""} ${isMobileShell ? "pb-28" : "pb-10"}`}>
         {/* DESKTOP LEFT COMMAND RAIL */}
         {isDesktop && (
-          <aside className="sticky top-[61px] h-[calc(100dvh-61px)] w-64 shrink-0 overflow-y-auto border-r border-slate-800 bg-[#0d1527] p-4">
+          <aside className="sticky top-16 h-[calc(100dvh-4rem)] w-56 shrink-0 overflow-y-auto border-r border-slate-800 bg-[#0d1527] p-4 xl:w-60">
             <div className="mb-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
               Command Center
             </div>
@@ -1304,7 +1346,7 @@ export default function FilmWorksApp() {
               </div>
 
               {/* Filter Pills */}
-              <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto pb-1">
+              <div className="no-scrollbar scroll-x mb-4 flex gap-1.5 pb-1">
                 {[
                   { key: "All", label: `All (${allVendors.length})` },
                   { key: "Broward", label: `🟢 Broward (${browardCount})` },
@@ -1315,7 +1357,7 @@ export default function FilmWorksApp() {
                   <button
                     key={p.key}
                     onClick={() => setCountyFilter(p.key)}
-                    className={`shrink-0 rounded-full border font-bold ${isFlip ? "px-3 py-2 text-[11px]" : "px-3 py-1.5 text-xs"} ${
+                    className={`shrink-0 rounded-full border font-bold ${isMobileShell ? "min-h-[40px] px-3 py-2 text-[11px]" : "px-3 py-1.5 text-xs"} ${
                       countyFilter === p.key
                         ? "bg-sky-400 text-slate-950 border-sky-400"
                         : "bg-slate-800 text-slate-300 border-slate-700"
@@ -1326,7 +1368,7 @@ export default function FilmWorksApp() {
                 ))}
                 <button
                   onClick={() => setOnlyVetted(!onlyVetted)}
-                  className={`shrink-0 rounded-full border font-bold ${isFlip ? "px-3 py-2 text-[11px]" : "px-3 py-1.5 text-xs"} ${
+                  className={`shrink-0 rounded-full border font-bold ${isMobileShell ? "min-h-[40px] px-3 py-2 text-[11px]" : "px-3 py-1.5 text-xs"} ${
                     onlyVetted
                       ? "bg-emerald-400 text-slate-950 border-emerald-400"
                       : "bg-slate-800 text-emerald-300 border-emerald-500/40"
@@ -1336,7 +1378,7 @@ export default function FilmWorksApp() {
                 </button>
                 <button
                   onClick={() => setOnlyRedFlags(!onlyRedFlags)}
-                  className={`shrink-0 rounded-full border font-bold ${isFlip ? "px-3 py-2 text-[11px]" : "px-3 py-1.5 text-xs"} ${
+                  className={`shrink-0 rounded-full border font-bold ${isMobileShell ? "min-h-[40px] px-3 py-2 text-[11px]" : "px-3 py-1.5 text-xs"} ${
                     onlyRedFlags
                       ? "bg-rose-400 text-slate-950 border-rose-400"
                       : "bg-slate-800 text-rose-300 border-rose-500/40"
@@ -1350,7 +1392,7 @@ export default function FilmWorksApp() {
               {!showingFilteredVendorList ? (
                 <>
                   {isMobileShell && (
-                    <div className={`mb-4 grid gap-2 ${isFlip ? "grid-cols-2" : "grid-cols-4"}`}>
+                    <div className={`mb-4 grid gap-2 ${isFlip ? "grid-cols-2" : "grid-cols-2 min-[520px]:grid-cols-4"}`}>
                       <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-2.5 text-center">
                         <div className="text-lg font-extrabold text-white">{allCategories.length}</div>
                         <div className="text-[10px] font-bold uppercase text-slate-400">Depts</div>
@@ -1384,7 +1426,7 @@ export default function FilmWorksApp() {
                     )}
                   </div>
 
-                  <div className={`grid gap-2.5 ${isFlip ? "grid-cols-1" : isDesktop ? "grid-cols-3 xl:grid-cols-4" : isTablet ? "grid-cols-3" : "grid-cols-2"}`}>
+                  <div className={`grid gap-2.5 ${isFlip ? "grid-cols-1" : isDesktop ? "grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4" : isTablet ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2"}`}>
                     {allCategories.map((cat) => {
                       const list = allVendors.filter((v) => v.Category === cat);
                       const br = list.filter((v) => v.County === "Broward").length;
@@ -1418,7 +1460,11 @@ export default function FilmWorksApp() {
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5">
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-white truncate">
-                        {selectedCategory ? `${CAT_ICONS[selectedCategory] || ""} ${selectedCategory}` : "Filtered South Florida Vendors"}
+                        {selectedCategory
+                          ? `${CAT_ICONS[selectedCategory] || ""} ${selectedCategory}`
+                          : search.trim() || countyFilter !== "All" || onlyVetted || onlyRedFlags
+                          ? "Filtered South Florida Vendors"
+                          : "All South Florida Vendors"}
                       </div>
                       <div className="text-[11px] text-slate-400">
                         {filteredVendors.length} shown · Tap any vendor for full dossier, direct phone, credits, red flags &amp; booking
@@ -1441,17 +1487,17 @@ export default function FilmWorksApp() {
 
                   {/* DESKTOP & TABLET FULL-DATA SPREADSHEET TABLE VIEW */}
                   {(isDesktop || isTablet) && viewStyle === "table" ? (
-                    <div className="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-900">
-                      <table className="w-full text-left text-xs">
+                    <div className="scroll-x rounded-2xl border border-slate-800 bg-slate-900">
+                      <table className="w-full table-fixed text-left text-xs">
                         <thead className="border-b border-slate-800 bg-slate-950/80 text-[10px] uppercase tracking-wider text-slate-400">
                           <tr>
-                            <th className="px-3.5 py-3">Vendor &amp; Location</th>
-                            <th className="px-3 py-3">County</th>
-                            <th className="px-3 py-3">Key Contact</th>
-                            <th className="px-3 py-3">Direct Phone</th>
-                            <th className="px-3 py-3">Rating / Audit</th>
-                            <th className="px-3 py-3">Capabilities &amp; Credits</th>
-                            <th className="px-3 py-3 text-right">Quick</th>
+                            <th className="w-[22%] px-3 py-3">Vendor &amp; Location</th>
+                            <th className="w-[12%] px-2 py-3">County</th>
+                            <th className="w-[14%] px-2 py-3">Key Contact</th>
+                            <th className="w-[16%] px-2 py-3">Direct Phone</th>
+                            <th className="w-[12%] px-2 py-3">Rating</th>
+                            <th className="w-[16%] px-2 py-3">Capabilities</th>
+                            <th className="w-[8%] px-2 py-3 text-right">Open</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-800/80">
@@ -1467,24 +1513,24 @@ export default function FilmWorksApp() {
                                   selected ? "bg-sky-500/15" : "hover:bg-slate-800/60"
                                 }`}
                               >
-                                <td className="px-3.5 py-3">
-                                  <div className="font-bold text-white">{v.Name}</div>
-                                  <div className="text-[11px] text-slate-400">{v.Category} · {v.City}</div>
+                                <td className="px-3 py-3 align-top">
+                                  <div className="line-clamp-2 font-bold leading-snug text-white">{v.Name}</div>
+                                  <div className="truncate text-[11px] text-slate-400">{v.Category} · {v.City}</div>
                                 </td>
-                                <td className="px-3 py-3 whitespace-nowrap">
-                                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${countyBadgeClass(v.County)}`}>
+                                <td className="px-2 py-3 align-top">
+                                  <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ${countyBadgeClass(v.County)}`}>
                                     {v.County}
                                   </span>
                                 </td>
-                                <td className="px-3 py-3 text-slate-300 max-w-[150px] truncate">
+                                <td className="truncate px-2 py-3 align-top text-slate-300">
                                   {v.Owner || "—"}
                                 </td>
-                                <td className="px-3 py-3 whitespace-nowrap">
+                                <td className="px-2 py-3 align-top break-words">
                                   {telHref ? (
                                     <a
                                       href={telHref}
                                       onClick={(e) => e.stopPropagation()}
-                                      className="font-bold text-emerald-300 hover:underline"
+                                      className="font-bold text-emerald-300 hover:underline break-words"
                                     >
                                       {v.Phone}
                                     </a>
@@ -1492,7 +1538,7 @@ export default function FilmWorksApp() {
                                     <span className="text-slate-500">—</span>
                                   )}
                                 </td>
-                                <td className="px-3 py-3 max-w-[180px]">
+                                <td className="px-2 py-3 align-top">
                                   {warn && (
                                     <span className="mb-0.5 inline-block rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
                                       ⚠️ Red Flag
@@ -1500,18 +1546,18 @@ export default function FilmWorksApp() {
                                   )}
                                   <div className="truncate text-[11px] text-amber-300">{v.Rating || "—"}</div>
                                 </td>
-                                <td className="px-3 py-3 text-slate-300 max-w-[260px]">
+                                <td className="px-2 py-3 align-top text-slate-300">
                                   <div className="line-clamp-2 leading-snug">{v.Specialty}</div>
                                 </td>
-                                <td className="px-3 py-3 whitespace-nowrap text-right">
+                                <td className="px-2 py-3 align-top text-right">
                                   <button
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       selectVendor(v);
                                     }}
-                                    className="rounded-lg bg-sky-500/20 px-2.5 py-1 text-[11px] font-bold text-sky-300 hover:bg-sky-400 hover:text-slate-950"
+                                    className="rounded-lg bg-sky-500/20 px-2 py-1 text-[10px] font-bold text-sky-300 hover:bg-sky-400 hover:text-slate-950"
                                   >
-                                    Inspect
+                                    Open
                                   </button>
                                 </td>
                               </tr>
@@ -1608,7 +1654,7 @@ export default function FilmWorksApp() {
                   className="w-full min-h-[42px] rounded-xl border border-slate-700/80 bg-slate-800/90 py-2 pl-9 pr-3 text-xs sm:text-sm text-white placeholder-slate-400 outline-none focus:border-sky-400"
                 />
               </div>
-              <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto pb-1">
+              <div className="no-scrollbar scroll-x mb-3 flex gap-1.5 pb-1">
                 {["All", "Broward", "Palm Beach", "Miami-Dade", "Tri-County"].map((c) => (
                   <button
                     key={c}
@@ -1687,7 +1733,7 @@ export default function FilmWorksApp() {
                 </div>
               ) : (
                 <>
-                  <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto pb-1">
+                  <div className="no-scrollbar scroll-x mb-3 flex gap-1.5 pb-1">
                     {["All", "Broward", "Palm Beach", "Miami-Dade", "Film & Industry", "Domes / Venue / Gala", "Creator & AI"].map((f) => (
                       <button
                         key={f}
@@ -1823,7 +1869,7 @@ export default function FilmWorksApp() {
                   <Plus className="h-3.5 w-3.5" /> Add Intel
                 </button>
               </div>
-              <div className="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto pb-1">
+              <div className="no-scrollbar scroll-x mb-3 flex gap-1.5 pb-1">
                 {["All", "Taxes & Rebates", "New Shoots", "Content & AI"].map((f) => (
                   <button
                     key={f}
@@ -1961,7 +2007,7 @@ export default function FilmWorksApp() {
 
         {/* DESKTOP RIGHT PINNED EXECUTIVE DOSSIER RAIL */}
         {isDesktop && (
-          <aside className="sticky top-[61px] h-[calc(100dvh-61px)] w-[430px] 2xl:w-[480px] shrink-0 overflow-y-auto border-l border-slate-800 bg-[#0d1527] p-5">
+          <aside className="sticky top-16 h-[calc(100dvh-4rem)] w-[340px] shrink-0 overflow-y-auto border-l border-slate-800 bg-[#0d1527] p-5 xl:w-[380px] 2xl:w-[440px]">
             {activeVendor ? (
               renderVendorDetail(activeVendor, false)
             ) : (
@@ -1973,6 +2019,17 @@ export default function FilmWorksApp() {
                   <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
                     Select any vendor from the directory or spreadsheet table to inspect their owner contact, direct phone, drive time from Wingate, star rating, red-flag audit, deal pitch, and meeting scheduler here.
                   </p>
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(WINGATE_ORIGIN)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2.5 text-xs font-bold text-sky-300"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Navigation className="h-3.5 w-3.5 shrink-0" /> Wingate on Google Maps
+                    </span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  </a>
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <button
                       onClick={() => setShowAddVendorModal(true)}
